@@ -39,18 +39,16 @@ int dht11_read_val(int pin, int * temp, int * humidity)
 	dht11_val[j/8]<<=1;
 	if(counter>16)
 	  dht11_val[j/8]|=1;
-	j++;
+	  j++;
       }
     }
   // verify checksum
-  if((j>=40)&&(dht11_val[4]==((dht11_val[0]+dht11_val[1]+dht11_val[2]+dht11_val[3])& 0xFF)))
-    {
-      * temp = dht11_val[2];
-      * humidity = dht11_val[0];
+  int checksum = (dht11_val[0] + dht11_val[1] + dht11_val[2] + dht11_val[3]) & 0xff;
+  if ((j >= 40) && (checksum == dht11_val[4])) {
+      *temp     = dht11_val[2];
+      *humidity = dht11_val[0];
       return 1;
-   }
- else
-   {
+   } else {
      return 0;
    }
 }

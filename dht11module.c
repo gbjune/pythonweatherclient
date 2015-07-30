@@ -21,7 +21,7 @@ dht11_read(PyObject * self, PyObject * args) {
     printf("Error running wiringPiSetup\n");
   }
 
-  int retval = dht11_read_val(pin, &temp, &humidity);
+  int retval = read_dht11(pin, 50, &temp, &humidity);
   return Py_BuildValue("{sisisi}", "success", retval ==1, "t", temp, "h", humidity);
 }
 
