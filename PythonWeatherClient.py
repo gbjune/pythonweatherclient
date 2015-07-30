@@ -9,6 +9,7 @@ from pathlib import Path
 import collections
 import subprocess
 import sys
+import dht11
 
 
 def get_git_rev():
@@ -38,6 +39,9 @@ def activate_mcp9808(fd):
 def deviceid_mcp9808(deviceid):
     return "%s:02:%02d" % (get_mac_addr(), deviceid - 0x18)
 
+
+def deviceid_dht11():
+    return "%s:01" %(get_mac_addr())
 
 def scan_ds18b20():
     list = []
@@ -95,6 +99,11 @@ def read_temperatures_ds18b20_1wire(list, mtime, resultlist):
 
 def read_temperatures_dht11_gpio(mtime, resultlist):
     print ("Nothing to see here")
+    value = dht11.read(27)
+    resultlist.append(Measurement(deviceid = deviceid_dht11(),
+                                  temperature = value['t'],
+                                  humidity = value['h'],
+                                  uptime = mtime))
 
 
 def create_post_data(measurelist, uptime, softwareversion):
