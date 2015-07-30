@@ -164,9 +164,15 @@ MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
 Measurement = collections.namedtuple('Measurement',
                                      'deviceid temperature humidity uptime')
 
-authenticate = HTTPBasicAuth(sys.argv[1],sys.argv[2])
+if (len(sys.argv) > 1):
+    username = sys.argv[1]
+    password = sys.argv[2]
+else:
+    username = 'foo'
+    password = 'bar'
+
+authenticate = HTTPBasicAuth(username, password)
 requests.packages.urllib3.disable_warnings()
-#urllib3.disable_warnings()
 
 wiringpi2.wiringPiSetup()
 
