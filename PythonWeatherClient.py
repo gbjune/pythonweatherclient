@@ -56,7 +56,7 @@ def get_mac_addr():
     return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
 
 
-def read_temperatures_mcp9808(list, mtime, resultlist):
+def read_temperatures_mcp9808_i2c(list, mtime, resultlist):
     for mcp9808 in list:
         activate_mcp9808(mcp9808.fd)
         temp = wiringpi2.wiringPiI2CReadReg16(mcp9808.fd, 5)
@@ -75,7 +75,7 @@ def read_temperatures_mcp9808(list, mtime, resultlist):
         deactivate_mcp9808(mcp9808.fd)
 
 
-def read_temperatures_ds18b20(list, mtime, resultlist):
+def read_temperatures_ds18b20_1wire(list, mtime, resultlist):
     for filename in list:
         file = filename.open("r")
         enabledStr = file.readline().strip()
@@ -93,7 +93,11 @@ def read_temperatures_ds18b20(list, mtime, resultlist):
                 print ("Error parsing temperature {} ".format(temperatureStr))
 
 
-def create_json_data(measurelist, uptime, softwareversion):
+def read_temperatures_dht11_gpio(mtime, resultlist):
+    print ("Nothing to see here")
+
+
+def create_post_data(measurelist, uptime, softwareversion):
     data = {}
     data["version"] = softwareversion.decode(encoding='UTF-8')
     data["uptime"] = uptime
@@ -113,31 +117,27 @@ def create_json_data(measurelist, uptime, softwareversion):
     return data
 
 def post_data(data):
-    url = "https://www.geirbjune.com/~geirbjun/weather/postJson.py"
+    baseurl = "https://www.geirbjune.com/"
+    initurl = "/weather/postJson.py"
     headers = {'Content-Type': 'text/plain' }
 
-    r = requests.Request('POST', 
-                         url,
+    resp = requests.post(baseurl + initurl,
                          headers = headers,
                          auth = authenticate,
+                         verify = False,
+                         allow_redirects = False,
                          json = data)
 
-    r2 = r.prepare()
+    if (resp.is_redirect):
+        resp = requests.post(baseurl + resp.headers['location'],
+                             headers = headers,
+                             auth = authenticate,
+                             verify = False,
+                             allow_redirects = False,
+                             json = data)
 
-    print("Headers: {}".format(r2.headers))
-    print("Data: {} ".format(r2.body))
-    
-    resp = requests.Session().send(r2, verify=False)
-
-    resp.raise_for_status()
-
-    print("Response: {} ".format(resp.headers))
-
-    print("returned data: {} ".format(resp.text))
-    print("url: {}".format(resp.url))
-    for hist in resp.history:
-        print("History: {} ".format(hist.url))
-
+    print("Response code: {}".format(resp.status_code))
+    return resp.status_code == 200
    
 def wait_until_next_time(startedtime):
     timetosleep = time_between_readings - (uptime() - startedtime)
@@ -167,27 +167,28 @@ wiringpi2.wiringPiSetup()
 
 mcp9808list = scan_mcp_9808()
 
+templist = []
 while True:
     i = 0
-    templist = []
     while i < num_readings_before_posting:
 
         ds18b20list = scan_ds18b20()
         timebefore = uptime()
 
-        read_temperatures_mcp9808(mcp9808list, int(timebefore), templist)
-        read_temperatures_ds18b20(ds18b20list, int(timebefore), templist)
+        read_temperatures_mcp9808_i2c(mcp9808list, int(timebefore), templist)
+        read_temperatures_ds18b20_1wire(ds18b20list, int(timebefore), templist)
+        read_temperatures_dht11_gpio(int(timebefore), templist)
 
         if (i < (num_readings_before_posting - 1)):
             wait_until_next_time(timebefore)
         i = i + 1
 
-    print("Now done enough readings, time to post")
+    data = create_post_data(templist, int(uptime()), get_git_rev())
 
-    json_data = create_json_data(templist, int(uptime()), get_git_rev())
+    success = post_data(data)
 
-    post_data(json_data)
-
-    templist = []
+    if (success):
+        # clear data if post returns success
+        templist = []
 
     wait_until_next_time(timebefore)
