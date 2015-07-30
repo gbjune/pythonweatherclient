@@ -1,19 +1,17 @@
 #!/usr/bin/python3
 
 import wiringpi2 as wiringpi2
-import pprint
-import simplejson
 import requests
 from uptime import uptime
 from requests.auth import HTTPBasicAuth
 import time
-import os
 from pathlib import Path
 import collections
 import subprocess
 import sys
 
-def get_git_rev(): 
+
+def get_git_rev():
     return subprocess.check_output(
         ["git", "describe", "--always", "--tags"]).strip()
 
@@ -96,7 +94,7 @@ def read_temperatures_ds18b20(list, mtime, resultlist):
 
 
 def create_json_data(measurelist, uptime, softwareversion):
-    data = {} 
+    data = {}
     data["version"] = softwareversion.decode(encoding='UTF-8')
     data["uptime"] = uptime
     data["id"] = get_mac_addr()
@@ -108,7 +106,7 @@ def create_json_data(measurelist, uptime, softwareversion):
                                  "temperature" : str(measurement.temperature),
                                  "uptime" : str(measurement.uptime)})
         else:
-            data["data"].append({"location" : measurement.deviceid, 
+            data["data"].append({"location" : measurement.deviceid,
                                  "temperature" : measurement.temperature,
                                  "humidity" : measurement.humidity,
                                  "uptime" : measurement.uptime})
@@ -117,7 +115,6 @@ def create_json_data(measurelist, uptime, softwareversion):
 def post_data(data):
     url = "https://www.geirbjune.com/~geirbjun/weather/postJson.py"
     headers = {'Content-Type': 'text/plain' }
-    jsondata = { 'data', simplejson.dumps(data) }
 
     r = requests.Request('POST', 
                          url,
