@@ -14,14 +14,15 @@ dht11_read(PyObject * self, PyObject * args) {
     return NULL;
   }
 
-  int temp;
-  int humidity;
+  int temp = 0;
+  int humidity = 0;
+  int retval = 0;
 
   if (wiringPiSetup() == -1) {
     printf("Error running wiringPiSetup\n");
+  } else {
+    retval = read_dht11(pin, 50, &temp, &humidity);
   }
-
-  int retval = read_dht11(pin, 50, &temp, &humidity);
   return Py_BuildValue("{sisisi}", "success", retval ==1, "t", temp, "h", humidity);
 }
 

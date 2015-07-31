@@ -98,7 +98,6 @@ def read_temperatures_ds18b20_1wire(list, mtime, resultlist):
 
 
 def read_temperatures_dht11_gpio(mtime, resultlist):
-    print ("Nothing to see here")
     value = dht11.read(27)
     resultlist.append(Measurement(deviceid = deviceid_dht11(),
                                   temperature = value['t'],
