@@ -191,11 +191,11 @@ while True:
     while i < num_readings_before_posting:
 
         ds18b20list = scan_ds18b20()
-        timebefore = uptime()
+        timebefore = int(uptime())
 
-        read_temperatures_mcp9808_i2c(mcp9808list, int(timebefore), templist)
-        read_temperatures_ds18b20_1wire(ds18b20list, int(timebefore), templist)
-        read_temperatures_dht11_gpio(int(timebefore), templist)
+        read_temperatures_mcp9808_i2c(mcp9808list, timebefore, templist)
+        read_temperatures_ds18b20_1wire(ds18b20list, timebefore, templist)
+        read_temperatures_dht11_gpio(timebefore, templist)
 
         if (i < (num_readings_before_posting - 1)):
             wait_until_next_time(timebefore)
