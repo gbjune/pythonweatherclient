@@ -159,7 +159,7 @@ def wait_until_next_time(startedtime):
 
 #constants:
 time_between_readings = 90
-num_readings_before_posting = 10 
+num_readings_before_posting = 1
 
 MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
 Measurement = collections.namedtuple('Measurement',
@@ -208,5 +208,7 @@ while True:
     if (success):
         # clear data if post returns success
         templist = []
+        if (num_readings_before_posting < 10):
+            num_readings_before_posting = num_readings_before_posting + 1
 
     wait_until_next_time(timebefore)
