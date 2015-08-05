@@ -57,6 +57,7 @@ def deviceid_ds18b20(deviceid):
 def get_mac_addr():
     file = open("/sys/class/net/eth0/address", "r")
     mac = file.readline().strip()
+    file.close()
     return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
 
 
@@ -84,6 +85,7 @@ def read_temperatures_ds18b20_1wire(list, mtime, resultlist):
         file = filename.open("r")
         enabledStr = file.readline().strip()
         temperatureStr = file.readline().strip()
+        file.close()
         if "YES" in enabledStr:
             strings = temperatureStr.split("=")
             try:
@@ -163,6 +165,8 @@ MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
 Measurement = collections.namedtuple('Measurement',
                                      'deviceid temperature humidity uptime')
 
+git_rev = get_git_rev()
+
 if (len(sys.argv) > 1):
     username = sys.argv[1]
     password = sys.argv[2]
@@ -197,7 +201,7 @@ while True:
             wait_until_next_time(timebefore)
         i = i + 1
 
-    data = create_post_data(templist, int(uptime()), get_git_rev())
+    data = create_post_data(templist, timebefore, git_rev)
 
     success = post_data(data)
 
