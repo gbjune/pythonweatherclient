@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 
 import wiringpi2 as wiringpi2
 import requests
@@ -17,23 +17,27 @@ def get_git_rev():
         ["git", "describe", "--always", "--tags"]).strip()
 
 
-def scan_mcp_9808():
-    list = []
-    for x in range(0x18, 0x18 + 8):
-        res = wiringpi2.wiringPiI2CSetup(x)
-        val = wiringpi2.wiringPiI2CReadReg16(res, 6)
-        if (val != -1):
-            if (val & 0xFF00 == 0x5400):
-                list.append(MCP9808(DeviceID=x, fd=res))
-    return list
-
-
 def deactivate_mcp9808(fd):
     wiringpi2.wiringPiI2CWriteReg16(fd, 1, 0x100)
 
 
 def activate_mcp9808(fd):
     wiringpi2.wiringPiI2CWriteReg16(fd, 1, 0x0)
+
+
+def scan_mcp_9808():
+    list = []
+    for x in range(0x18, 0x18 + 8):
+        res = wiringpi2.wiringPiI2CSetup(x)
+        val = wiringpi2.wiringPiI2CReadReg16(res, 6)
+        dump_i2c_regs(MCP9808(DeviceID=x, fd=res))
+        if (val != -1):
+            print("Val = {}".format(val))
+            if (val & 0xFF00 == 0x5400):
+                print("Found {}".format(x))
+                activate_mcp9808(res)
+                list.append(MCP9808(DeviceID=x, fd=res))
+    return list
 
 
 def deviceid_mcp9808(deviceid):
@@ -60,9 +64,14 @@ def get_mac_addr():
     file.close()
     return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
 
+def dump_i2c_regs(mcp9808):
+    for y in range(1,6):
+        print("Value : {}".format(wiringpi2.wiringPiI2CReadReg16(mcp9808.fd, y)))    
+
 
 def read_temperatures_mcp9808_i2c(list, mtime, resultlist):
     for mcp9808 in list:
+        print("Reading : {}".format(mcp9808.DeviceID))
         activate_mcp9808(mcp9808.fd)
         temp = wiringpi2.wiringPiI2CReadReg16(mcp9808.fd, 5)
         #check MCP9808 register defs for the below
@@ -72,6 +81,8 @@ def read_temperatures_mcp9808_i2c(list, mtime, resultlist):
         temperature = (lo8bit / float(16)) + float(hi8bit)
         if (sign == 1):
             temperature = 0 - temperature
+        if (temperature == 0.0):
+            dump_i2c_regs(mcp9808)
         resultlist.append(Measurement(
             deviceid=deviceid_mcp9808(mcp9808.DeviceID),
             temperature=temperature,
@@ -97,14 +108,18 @@ def read_temperatures_ds18b20_1wire(list, mtime, resultlist):
                     uptime=mtime))
             except TypeError:
                 print ("Error parsing temperature {} ".format(temperatureStr))
-
-
+        else:
+            print("Not enabled DS18B20")
+                
 def read_temperatures_dht11_gpio(mtime, resultlist):
     value = dht11.read(27)
-    resultlist.append(Measurement(deviceid = deviceid_dht11(),
-                                  temperature = value['t'],
-                                  humidity = value['h'],
-                                  uptime = mtime))
+    if (value['success'] == 1):
+        resultlist.append(Measurement(deviceid = deviceid_dht11(),
+                                      temperature = value['t'],
+                                      humidity = value['h'],
+                                      uptime = mtime))
+    else:
+        print("No dht11 result found")
 
 
 def create_post_data(measurelist, uptime, softwareversion):
@@ -147,6 +162,8 @@ def post_data(data):
                              json = data)
 
     print("Response code: {}".format(resp.status_code))
+    if (resp.status_code != 200):
+        print("Data {}".format(data))
     return resp.status_code == 200
    
 def wait_until_next_time(startedtime):
