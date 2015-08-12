@@ -5,6 +5,7 @@
 
 static PyObject *Dht11Error;
 
+static int isSetup = 0;
 
 static PyObject *
 dht11_read(PyObject * self, PyObject * args) {
@@ -17,10 +18,16 @@ dht11_read(PyObject * self, PyObject * args) {
   int temp = 0;
   int humidity = 0;
   int retval = 0;
-
-  if (wiringPiSetup() == -1) {
-    printf("Error running wiringPiSetup\n");
-  } else {
+  int success = 1;
+  if (isSetup == 0) {
+    if (wiringPiSetup() == -1) {
+      printf("Error running wiringPiSetup\n");
+      success = 0;
+    } else {
+      isSetup = 1;
+    }
+  }
+  if (success) {
     retval = read_dht11(pin, 50, &temp, &humidity);
   }
   return Py_BuildValue("{sisisi}", "success", retval ==1, "t", temp, "h", humidity);
