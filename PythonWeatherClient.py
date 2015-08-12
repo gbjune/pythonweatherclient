@@ -9,6 +9,7 @@ from pathlib import Path
 import collections
 import subprocess
 import sys
+import os
 import dht11
 
 
@@ -37,6 +38,8 @@ def scan_mcp_9808():
                 print("Found {}".format(x))
                 activate_mcp9808(res)
                 list.append(MCP9808(DeviceID=x, fd=res))
+        else:
+            os.close(res)
     return list
 
 
