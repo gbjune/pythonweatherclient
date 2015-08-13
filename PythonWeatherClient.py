@@ -31,11 +31,9 @@ def scan_mcp_9808():
     for x in range(0x18, 0x18 + 8):
         res = wiringpi2.wiringPiI2CSetup(x)
         val = wiringpi2.wiringPiI2CReadReg16(res, 6)
-        dump_i2c_regs(MCP9808(DeviceID=x, fd=res))
         if (val != -1):
             print("Val = {}".format(val))
             if (val & 0xFF00 == 0x5400):
-                print("Found {}".format(x))
                 activate_mcp9808(res)
                 list.append(MCP9808(DeviceID=x, fd=res))
         else:
@@ -74,7 +72,6 @@ def dump_i2c_regs(mcp9808):
 
 def read_temperatures_mcp9808_i2c(list, mtime, resultlist):
     for mcp9808 in list:
-        print("Reading : {}".format(mcp9808.DeviceID))
         activate_mcp9808(mcp9808.fd)
         temp = wiringpi2.wiringPiI2CReadReg16(mcp9808.fd, 5)
         #check MCP9808 register defs for the below
@@ -145,29 +142,33 @@ def create_post_data(measurelist, uptime, softwareversion):
     return data
 
 def post_data(data):
-    baseurl = "https://www.geirbjune.com/"
-    initurl = "/weather/postJson.py"
-    headers = {'Content-Type': 'text/plain' }
-
-    resp = requests.post(baseurl + initurl,
-                         headers = headers,
-                         auth = authenticate,
-                         verify = False,
-                         allow_redirects = False,
-                         json = data)
-
-    if (resp.is_redirect):
-        resp = requests.post(baseurl + resp.headers['location'],
+    try:
+        baseurl = "https://www.geirbjune.com/"
+        initurl = "/weather/postJson.py"
+        headers = {'Content-Type': 'text/plain' }
+        
+        resp = requests.post(baseurl + initurl,
                              headers = headers,
                              auth = authenticate,
                              verify = False,
                              allow_redirects = False,
                              json = data)
+        
+        if (resp.is_redirect):
+            resp = requests.post(baseurl + resp.headers['location'],
+                                 headers = headers,
+                                 auth = authenticate,
+                                 verify = False,
+                                 allow_redirects = False,
+                                 json = data)
 
-    print("Response code: {}".format(resp.status_code))
-    if (resp.status_code != 200):
-        print("Data {}".format(data))
-    return resp.status_code == 200
+        print("Response code: {}".format(resp.status_code))
+        if (resp.status_code != 200):
+            print("Data {}".format(data))
+        return resp.status_code == 200
+    except ConnectionError:
+        print("Connection error")
+        return false
    
 def wait_until_next_time(startedtime):
     timetosleep = time_between_readings - (uptime() - startedtime)
