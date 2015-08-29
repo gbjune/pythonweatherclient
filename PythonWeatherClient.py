@@ -172,8 +172,12 @@ def post_data(data):
    
 def wait_until_next_time(startedtime):
     timetosleep = time_between_readings - (uptime() - startedtime)
-    print ("Sleeping: {}".format(timetosleep))
-    time.sleep(timetosleep)
+    if (timetosleep > 0):
+        print ("Sleeping: {}".format(timetosleep))
+        time.sleep(timetosleep)
+    else:
+        print("Warning: negative time to sleep, something took a long time")
+
 
 # main starts here
 
