@@ -5,6 +5,7 @@ import requests
 from uptime import uptime
 from requests.auth import HTTPBasicAuth
 import time
+import traceback
 from pathlib import Path
 import collections
 import subprocess
@@ -12,6 +13,12 @@ import sys
 import os
 import dht11
 
+#constants:
+time_between_readings = 90
+    
+MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
+Measurement = collections.namedtuple('Measurement',
+                                         'deviceid temperature humidity uptime')
 
 def get_git_rev():
     return subprocess.check_output(
@@ -128,6 +135,8 @@ def create_post_data(measurelist, uptime, softwareversion):
     data["uptime"] = uptime
     data["id"] = get_mac_addr()
 
+    print ("Posting data at uptime {}\n".format(uptime))
+
     data["data"] = []
     for measurement in measurelist:
         if (measurement.humidity is None):
@@ -141,7 +150,7 @@ def create_post_data(measurelist, uptime, softwareversion):
                                  "uptime" : measurement.uptime})
     return data
 
-def post_data(data):
+def post_data(data, authenticate):
     try:
         baseurl = "https://www.geirbjune.com/"
         initurl = "/weather/postJson.py"
@@ -166,9 +175,9 @@ def post_data(data):
         if (resp.status_code != 200):
             print("Data {}".format(data))
         return resp.status_code == 200
-    except ConnectionError:
+    except OSError:
         print("Connection error")
-        return false
+        return False
    
 def wait_until_next_time(startedtime):
     timetosleep = time_between_readings - (uptime() - startedtime)
@@ -179,61 +188,65 @@ def wait_until_next_time(startedtime):
         print("Warning: negative time to sleep, something took a long time")
 
 
-# main starts here
+def main():
 
+    git_rev = get_git_rev()
 
-#constants:
-time_between_readings = 90
-num_readings_before_posting = 1
+    if (len(sys.argv) > 1):
+        username = sys.argv[1]
+        password = sys.argv[2]
+    else:
+        username = 'foo'
+        password = 'bar'
 
-MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
-Measurement = collections.namedtuple('Measurement',
-                                     'deviceid temperature humidity uptime')
+    authenticate = HTTPBasicAuth(username, password)
+    requests.packages.urllib3.disable_warnings()
+        
+    wiringpi2.wiringPiSetup()
 
-git_rev = get_git_rev()
+    # scanning this list gives us file descriptors.
+    # Either close those or just scan once.
+    # Scanning once for now
+    
+    mcp9808list = scan_mcp_9808()
 
-if (len(sys.argv) > 1):
-    username = sys.argv[1]
-    password = sys.argv[2]
-else:
-    username = 'foo'
-    password = 'bar'
+    num_readings_before_posting = 1
 
-authenticate = HTTPBasicAuth(username, password)
-requests.packages.urllib3.disable_warnings()
+    templist = []
+    while True:
+        try:
+            i = 0
+            while i < num_readings_before_posting:
+                sys.stdout.flush()
+                ds18b20list = scan_ds18b20()
+                timebefore = int(uptime())
 
-wiringpi2.wiringPiSetup()
+                read_temperatures_mcp9808_i2c(mcp9808list, timebefore, templist)
+                read_temperatures_ds18b20_1wire(ds18b20list, timebefore, templist)
+                read_temperatures_dht11_gpio(timebefore, templist)
 
-# scanning this list gives us file descriptors.
-# Either close those or just scan once.
-# Scanning once for now
+                if (i < (num_readings_before_posting - 1)):
+                    wait_until_next_time(timebefore)
+                
+                i = i + 1
 
-mcp9808list = scan_mcp_9808()
+            data = create_post_data(templist, timebefore, git_rev)
 
-templist = []
-while True:
-    i = 0
-    while i < num_readings_before_posting:
+            success = post_data(data, authenticate)
 
-        ds18b20list = scan_ds18b20()
-        timebefore = int(uptime())
+            if (success):
+                # clear data if post returns success
+                templist = []
+                if (num_readings_before_posting < 10):
+                    num_readings_before_posting = num_readings_before_posting + 1
 
-        read_temperatures_mcp9808_i2c(mcp9808list, timebefore, templist)
-        read_temperatures_ds18b20_1wire(ds18b20list, timebefore, templist)
-        read_temperatures_dht11_gpio(timebefore, templist)
-
-        if (i < (num_readings_before_posting - 1)):
             wait_until_next_time(timebefore)
-        i = i + 1
+        except Exception: 
+            print(traceback.format_exc())
 
-    data = create_post_data(templist, timebefore, git_rev)
 
-    success = post_data(data)
 
-    if (success):
-        # clear data if post returns success
-        templist = []
-        if (num_readings_before_posting < 10):
-            num_readings_before_posting = num_readings_before_posting + 1
 
-    wait_until_next_time(timebefore)
+
+if __name__ == '__main__':
+    main();
