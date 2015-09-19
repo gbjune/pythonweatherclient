@@ -1,6 +1,7 @@
 #!/bin/sh
 
-cd /home/geir/src/python_measuring/
+DIR=$(dirname $(readlink -f $0))
+cd $DIR
 
 . venv/bin/activate
 
