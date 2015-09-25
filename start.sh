@@ -5,5 +5,5 @@ cd $DIR
 
 . venv/bin/activate
 
-./PythonWeatherClient.py $1 $2 2>&1 >> /var/log/thermallog
+./PythonWeatherClient.py $1 $2
 
