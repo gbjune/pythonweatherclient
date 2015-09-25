@@ -137,10 +137,10 @@ def read_temperatures_dht11_gpio(mtime, resultlist):
                                           humidity=value['h'],
                                           uptime=mtime))
             DHT11_FAILS = 0
-    else:
-        DHT11_FAILS += 1
-        if DHT11_FAILS > 5:
-            syslog.syslog("Too many failed DHT11 reads, giving up")
+        else:
+            DHT11_FAILS += 1
+            if DHT11_FAILS == 5:
+                syslog.syslog("Too many failed DHT11 reads, giving up")
 
 
 def create_post_data(measurelist, current_uptime, softwareversion):
