@@ -12,6 +12,7 @@ import subprocess
 import sys
 import os
 import dht11
+import syslog
 
 #constants:
 time_between_readings = 90
@@ -19,6 +20,10 @@ time_between_readings = 90
 MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
 Measurement = collections.namedtuple('Measurement',
                                          'deviceid temperature humidity uptime')
+
+#globals
+
+num_consecutive_failed_dht11_reads = 0
 
 def get_git_rev():
     return subprocess.check_output(
@@ -39,7 +44,6 @@ def scan_mcp_9808():
         res = wiringpi2.wiringPiI2CSetup(x)
         val = wiringpi2.wiringPiI2CReadReg16(res, 6)
         if (val != -1):
-            print("Val = {}".format(val))
             if (val & 0xFF00 == 0x5400):
                 activate_mcp9808(res)
                 list.append(MCP9808(DeviceID=x, fd=res))
@@ -66,11 +70,18 @@ def deviceid_ds18b20(deviceid):
     return "%s:03" % get_mac_addr()
 
 
+def syslog_trace(trace):
+    for line in trace.split('\n'):
+        if (len(line)):
+            syslog.syslog(line)
+
+
 def get_mac_addr():
     file = open("/sys/class/net/eth0/address", "r")
     mac = file.readline().strip()
     file.close()
     return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
+
 
 def dump_i2c_regs(mcp9808):
     for y in range(1,6):
@@ -117,16 +128,22 @@ def read_temperatures_ds18b20_1wire(list, mtime, resultlist):
                 print ("Error parsing temperature {} ".format(temperatureStr))
         else:
             print("Not enabled DS18B20")
-                
+
+
 def read_temperatures_dht11_gpio(mtime, resultlist):
-    value = dht11.read(27)
-    if (value['success'] == 1):
-        resultlist.append(Measurement(deviceid = deviceid_dht11(),
-                                      temperature = value['t'],
-                                      humidity = value['h'],
-                                      uptime = mtime))
+    global num_consecutive_failed_dht11_reads
+    if (num_consecutive_failed_dht11_reads < 5):
+        value = dht11.read(27)
+        if (value['success'] == 1):
+            resultlist.append(Measurement(deviceid = deviceid_dht11(),
+                                          temperature = value['t'],
+                                          humidity = value['h'],
+                                          uptime = mtime))
+            num_consecutive_failed_dht11_reads = 0
     else:
-        print("No dht11 result found")
+        num_consecutive_failed_dht11_reads += 1
+        if (num_consecutive_failed_dht11_reads > 5):
+            syslog.syslog("Too many failed DHT11 reads, giving up")
 
 
 def create_post_data(measurelist, uptime, softwareversion):
@@ -135,20 +152,38 @@ def create_post_data(measurelist, uptime, softwareversion):
     data["uptime"] = uptime
     data["id"] = get_mac_addr()
 
-    print ("Posting data at uptime {}\n".format(uptime))
+    syslog.syslog ("Posting data at uptime {} elem count: {} \n".format(
+        uptime, len(measurelist)))
 
-    data["data"] = []
-    for measurement in measurelist:
-        if (measurement.humidity is None):
-            data["data"].append({"location" : str(measurement.deviceid), 
-                                 "temperature" : str(measurement.temperature),
-                                 "uptime" : str(measurement.uptime)})
-        else:
-            data["data"].append({"location" : measurement.deviceid,
-                                 "temperature" : measurement.temperature,
-                                 "humidity" : measurement.humidity,
-                                 "uptime" : measurement.uptime})
+    if (len(measurelist) > 0):
+        data["data"] = []
+        for measurement in measurelist:
+            if (measurement.humidity is None):
+                data["data"].append({"location" : str(measurement.deviceid), 
+                                     "temperature" : str(measurement.temperature),
+                                     "uptime" : str(measurement.uptime)})
+            else:
+                data["data"].append({"location" : measurement.deviceid,
+                                     "temperature" : measurement.temperature,
+                                     "humidity" : measurement.humidity,
+                                     "uptime" : measurement.uptime})
+    else:
+        syslog.syslog("No data, just creating empty post to get uptime functionality")
     return data
+
+def post_data_debug(data, authenticate):
+    baseurl = "https://www.geirbjune.com/"
+    initurl = "/weather/postJson.py"
+    headers = {'Content-Type': 'text/plain' }
+
+    req = requests.Request('POST', baseurl + initurl, headers = headers, json=data)
+    prepared = req.prepare()
+    syslog_trace('{}\n{}\n{}\n\n{}'.format(
+        '-----------START-----------',
+        prepared.method + ' ' + prepared.url,
+        '\n'.join('{}: {}'.format(k, v) for k, v in prepared.headers.items()),
+        prepared.body,
+    ))
 
 def post_data(data, authenticate):
     try:
@@ -171,26 +206,36 @@ def post_data(data, authenticate):
                                  allow_redirects = False,
                                  json = data)
 
-        print("Response code: {}".format(resp.status_code))
         if (resp.status_code != 200):
-            print("Data {}".format(data))
-        return resp.status_code == 200
+            syslog.syslog("Response code: {}".format(resp.status_code))
+            post_data_debug(data, authenticate)
+            return False
+
+        return True
+
     except OSError:
         print("Connection error")
+        syslog_trace(traceback.format_exc())
         return False
+
+
    
 def wait_until_next_time(startedtime):
     timetosleep = time_between_readings - (uptime() - startedtime)
     if (timetosleep > 0):
-        print ("Sleeping: {}".format(timetosleep))
+        print("Sleeping {} seconds".format(int(timetosleep)))
         time.sleep(timetosleep)
     else:
-        print("Warning: negative time to sleep, something took a long time")
+        syslog.syslog("Time to wait negative, something is taking a lot of time")
 
 
 def main():
 
+    syslog.openlog("Temperature")
+
     git_rev = get_git_rev()
+
+    syslog.syslog("Starting temperature logger {}".format(git_rev))
 
     if (len(sys.argv) > 1):
         username = sys.argv[1]
@@ -209,16 +254,18 @@ def main():
     # Scanning once for now
     
     mcp9808list = scan_mcp_9808()
+    ds18b20list = scan_ds18b20()
+
+    syslog.syslog("Found: {} MCP 9808, {} DS18B20".format(
+        len(mcp9808list), len(ds18b20list)))
 
     num_readings_before_posting = 1
-
     templist = []
     while True:
         try:
             i = 0
             while i < num_readings_before_posting:
                 sys.stdout.flush()
-                ds18b20list = scan_ds18b20()
                 timebefore = int(uptime())
 
                 read_temperatures_mcp9808_i2c(mcp9808list, timebefore, templist)
@@ -229,23 +276,20 @@ def main():
                     wait_until_next_time(timebefore)
                 
                 i = i + 1
-
+            
             data = create_post_data(templist, timebefore, git_rev)
-
+            
             success = post_data(data, authenticate)
 
             if (success):
-                # clear data if post returns success
+                    # clear data if post returns success
                 templist = []
                 if (num_readings_before_posting < 10):
                     num_readings_before_posting = num_readings_before_posting + 1
-
             wait_until_next_time(timebefore)
         except Exception: 
             print(traceback.format_exc())
-
-
-
+            syslog_trace(traceback.format_exc())
 
 
 if __name__ == '__main__':
