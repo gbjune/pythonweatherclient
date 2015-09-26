@@ -11,12 +11,10 @@ import collections
 import subprocess
 import sys
 import os
-import dht11
+import gpio
 import syslog
 
 import BMP180 as BMP180
-
-
 
 #constants:
 TIME_BETWEEN_READINGS = 90
@@ -153,7 +151,7 @@ def read_temperatures_ds18b20_1wire(mylist, mtime, resultlist):
 def read_temperatures_dht11_gpio(mtime, resultlist):
     global DHT11_FAILS
     if DHT11_FAILS < 5:
-        value = dht11.read(27)
+        value = gpio.read_dht11(27)
         if value['success'] == 1:
             resultlist.append(Measurement(deviceid=deviceid_dht11(),
                                           temperature=value['t'],
@@ -257,6 +255,9 @@ def wait_until_next_time(startedtime):
 
 
 def main():
+
+    gpio.initialize()
+    
     syslog.openlog("Temperature")
 
     git_rev = get_git_rev()
@@ -284,6 +285,9 @@ def main():
 
     bmp180 = BMP180.BMP180()
 
+    gpio.setup_rain_sensor()
+    gpio.setup_wind_sensor()
+
     syslog.syslog("Found: {} MCP 9808, {} DS18B20".format(
         len(mcp9808list), len(ds18b20list)))
 
@@ -306,6 +310,9 @@ def main():
                 read_temperatures_mcp9808_i2c(mcp9808list, timebefore, templist)
                 read_temperatures_ds18b20_1wire(ds18b20list, timebefore, templist)
                 read_temperatures_dht11_gpio(timebefore, templist)
+
+                print("wind: {}".format(gpio.get_wind_count()))
+                print("rain: {}".format(gpio.get_rain_count()))
 
                 if i < (num_readings_before_posting - 1):
                     wait_until_next_time(timebefore)

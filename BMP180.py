@@ -43,6 +43,7 @@ class BMP180(object):
         # Create I2C device.
         self._device = wiringpi2.wiringPiI2CSetup(0x77)
         # Load calibration values
+        self.previous_present = False
         self.is_present()
         self._load_calibration()
 
@@ -100,9 +101,9 @@ class BMP180(object):
     def is_present(self):
         value = wiringpi2.wiringPiI2CReadReg16(self._device, 0xd0)
         present = value != -1
-        if (present and (not self._cached_present)):
+        if (present and (self.previous_present)):
             self._load_calibration()
-        self._cached_present = present
+        self.previous_present = present
         return value != -1
 
     def read_raw_temp(self):
