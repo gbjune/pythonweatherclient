@@ -19,7 +19,7 @@ import BMP180 as BMP180
 
 
 #constants:
-TIME_BETWEEN_READINGS = 10
+TIME_BETWEEN_READINGS = 90
 
 MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
 Measurement = collections.namedtuple('Measurement',
