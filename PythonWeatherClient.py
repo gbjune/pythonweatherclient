@@ -14,12 +14,16 @@ import os
 import dht11
 import syslog
 
+import BMP180 as BMP180
+
+
+
 #constants:
-TIME_BETWEEN_READINGS = 90
+TIME_BETWEEN_READINGS = 10
 
 MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
 Measurement = collections.namedtuple('Measurement',
-                                     'deviceid temperature humidity uptime')
+                                     'deviceid temperature pressure humidity uptime')
 
 #globals
 
@@ -53,6 +57,10 @@ def scan_mcp_9808():
 
 def deviceid_mcp9808(deviceid):
     return "%s:02:%02d" % (get_mac_addr(), deviceid - 0x18)
+
+
+def deviceid_bmp180():
+    return "%s:05"%(get_mac_addr())
 
 
 def deviceid_dht11():
@@ -106,6 +114,17 @@ def read_temperatures_mcp9808_i2c(mylist, mtime, resultlist):
         deactivate_mcp9808(mcp9808.fd)
 
 
+def read_data_from_bmp180(bmp180, mtime, resultlist):
+    try:
+        resultlist.append(Measurement(
+            deviceid=deviceid_bmp180(),
+            temperature=bmp180.read_temperature(),
+            humidity=None,
+            pressure=bmp180.read_pressure()/1000,
+            uptime=mtime))
+    except ValueError:
+        syslog.syslog("Value error reading BMP180")
+
 def read_temperatures_ds18b20_1wire(mylist, mtime, resultlist):
     try:
         for filename in mylist:
@@ -121,6 +140,7 @@ def read_temperatures_ds18b20_1wire(mylist, mtime, resultlist):
                         deviceid=deviceid_ds18b20(),
                         temperature=temperature,
                         humidity=None,
+                        pressure=None,
                         uptime=mtime))
                 except TypeError:
                     print("Error parsing temperature {} ".format(temperature_string))
@@ -138,6 +158,7 @@ def read_temperatures_dht11_gpio(mtime, resultlist):
             resultlist.append(Measurement(deviceid=deviceid_dht11(),
                                           temperature=value['t'],
                                           humidity=value['h'],
+                                          pressure=None,
                                           uptime=mtime))
             DHT11_FAILS = 0
         else:
@@ -158,15 +179,19 @@ def create_post_data(measurelist, current_uptime, softwareversion):
     if len(measurelist) > 0:
         data["data"] = []
         for measurement in measurelist:
-            if measurement.humidity is None:
-                data["data"].append({"location" : str(measurement.deviceid),
-                                     "temperature" : str(measurement.temperature),
-                                     "uptime" : str(measurement.uptime)})
-            else:
-                data["data"].append({"location" : measurement.deviceid,
-                                     "temperature" : measurement.temperature,
-                                     "humidity" : measurement.humidity,
-                                     "uptime" : measurement.uptime})
+            subelement = {}
+            subelement['location'] = str(measurement.deviceid)
+            subelement['temperature'] = str(measurement.temperature)
+            subelement['uptime'] = str(measurement.uptime)
+
+            if measurement.humidity is not None:
+                subelement['humidity'] = str(measurement.humidity)
+
+            if measurement.pressure is not None:
+                subelement['pressure'] = str(measurement.pressure)
+                
+
+            data["data"].append(subelement)
     else:
         syslog.syslog("No data, just creating empty post to get uptime functionality")
     return data
@@ -257,8 +282,14 @@ def main():
     mcp9808list = scan_mcp_9808()
     ds18b20list = scan_ds18b20()
 
+    bmp180 = BMP180.BMP180()
+
     syslog.syslog("Found: {} MCP 9808, {} DS18B20".format(
         len(mcp9808list), len(ds18b20list)))
+
+    syslog.syslog("BMP 180 present: {}".format(bmp180.is_present()))
+
+    print("Start loop")
 
     num_readings_before_posting = 1
     templist = []
@@ -268,6 +299,9 @@ def main():
             while i < num_readings_before_posting:
                 sys.stdout.flush()
                 timebefore = int(uptime())
+
+                if (bmp180.is_present()):
+                    read_data_from_bmp180(bmp180, timebefore, templist)
 
                 read_temperatures_mcp9808_i2c(mcp9808list, timebefore, templist)
                 read_temperatures_ds18b20_1wire(ds18b20list, timebefore, templist)
