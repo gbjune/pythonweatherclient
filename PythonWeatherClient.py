@@ -107,25 +107,28 @@ def read_temperatures_mcp9808_i2c(mylist, mtime, resultlist):
 
 
 def read_temperatures_ds18b20_1wire(mylist, mtime, resultlist):
-    for filename in mylist:
-        file = filename.open("r")
-        enabled_string = file.readline().strip()
-        temperature_string = file.readline().strip()
-        file.close()
-        if "YES" in enabled_string:
-            strings = temperature_string.split("=")
-            try:
-                temperature = float(strings[1]) / float(1000)
-                resultlist.append(Measurement(
-                    deviceid=deviceid_ds18b20(),
-                    temperature=temperature,
-                    humidity=None,
-                    uptime=mtime))
-            except TypeError:
-                print("Error parsing temperature {} ".format(temperature_string))
-        else:
-            print("Not enabled DS18B20")
-
+    try:
+        for filename in mylist:
+            file = filename.open("r")
+            enabled_string = file.readline().strip()
+            temperature_string = file.readline().strip()
+            file.close()
+            if "YES" in enabled_string:
+                strings = temperature_string.split("=")
+                try:
+                    temperature = float(strings[1]) / float(1000)
+                    resultlist.append(Measurement(
+                        deviceid=deviceid_ds18b20(),
+                        temperature=temperature,
+                        humidity=None,
+                        uptime=mtime))
+                except TypeError:
+                    print("Error parsing temperature {} ".format(temperature_string))
+            else:
+                print("Not able to understand DS18B20")
+    except FileNotFoundError:
+        mylist = []
+        syslog.syslog("Unable to open DS18B20, clearing list")
 
 def read_temperatures_dht11_gpio(mtime, resultlist):
     global DHT11_FAILS
