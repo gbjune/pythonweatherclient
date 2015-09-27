@@ -26,8 +26,6 @@ dht11_read(PyObject * self, PyObject * args) {
   return Py_BuildValue("{sisisi}", "success", retval ==1, "t", temp, "h", humidity);
 }
 
-
-
 int rain_count = 0;
 int wind_count = 0;
 
