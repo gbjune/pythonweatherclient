@@ -108,6 +108,7 @@ def read_temperatures_mcp9808_i2c(mylist, mtime, resultlist):
             deviceid=deviceid_mcp9808(mcp9808.DeviceID),
             temperature=temperature,
             humidity=None,
+            pressure=None,
             uptime=mtime))
         deactivate_mcp9808(mcp9808.fd)
 
