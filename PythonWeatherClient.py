@@ -335,9 +335,6 @@ def main():
                 read_temperatures_ds18b20_1wire(ds18b20list, timebefore, templist)
                 read_temperatures_dht11_gpio(timebefore, templist)
 
-                print("wind: {}".format(gpio.get_wind_count()))
-                print("rain: {}".format(gpio.get_rain_count()))
-
                 if i < (num_readings_before_posting - 1):
                     wait_until_next_time(timebefore)
 
