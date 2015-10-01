@@ -115,12 +115,16 @@ def read_temperatures_mcp9808_i2c(mylist, mtime, resultlist):
 
 def read_data_from_bmp180(bmp180, mtime, resultlist):
     try:
-        resultlist.append(Measurement(
-            deviceid=deviceid_bmp180(),
-            temperature=bmp180.read_temperature(),
-            humidity=None,
-            pressure=bmp180.read_pressure()/1000,
-            uptime=mtime))
+        temperature=bmp180.read_temperature()
+        if (temperature > -40):
+            resultlist.append(Measurement(
+                deviceid=deviceid_bmp180(),
+                temperature=temperature,
+                humidity=None,
+                pressure=bmp180.read_pressure()/1000,
+                uptime=mtime))
+        else:
+            syslog.syslog("Error reading bmp 180 {}".format(temperature))
     except ValueError:
         syslog.syslog("Value error reading BMP180")
 
