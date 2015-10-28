@@ -1,3 +1,17 @@
 # README #
 
-This readme is here to not remind me to create a readme
+Setup:
+
+after cloning
+
+apt-get install python-dev
+
+virtualenv -p /usr/bin/python3.4 venv
+
+pip install requests
+pip install wiringpi2
+pip install uptime
+
+python ./setup.py install
+
+Then it should be about ready to go
