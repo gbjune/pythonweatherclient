@@ -29,7 +29,7 @@ DHT11_FAILS = 0
 
 def get_git_rev():
     return subprocess.check_output(
-        ["git", "describe", "--always", "--tags"]).strip()
+        ["git", "describe", "--dirty", "--always", "--tags"]).strip()
 
 
 def deactivate_mcp9808(device):
