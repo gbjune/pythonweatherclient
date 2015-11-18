@@ -116,15 +116,31 @@ def read_temperatures_mcp9808_i2c(mylist, mtime, resultlist):
 def read_data_from_bmp180(bmp180, mtime, resultlist):
     try:
         temperature=bmp180.read_temperature()
-        if (temperature > -40):
-            resultlist.append(Measurement(
-                deviceid=deviceid_bmp180(),
-                temperature=temperature,
-                humidity=None,
-                pressure=bmp180.read_pressure()/1000,
-                uptime=mtime))
-        else:
-            syslog.syslog("Error reading bmp 180 {}".format(temperature))
+        pressure = bmp180.read_pressure() / 1000;
+
+        if (temperature < -40):
+            syslog.syslog("BMP180 temperature out of range: {}".format(temperature))
+            temperature = bmp180.read_temperature();
+
+        if (pressure < 80):
+            syslog.syslog("BMP180 pressure out of range: {}".format(pressure))
+            pressure = bmp180.read_pressure() / 1000
+
+        if (temperature < -40):
+            syslog.syslog("BMP180 temperature still out of range: {}".format(temperature))
+            temperature = None
+
+        if (pressure < 80):
+            syslog.syslog("BMP180 pressure still out of range: {}".format(pressure))
+            pressure = None
+
+        resultlist.append(Measurement(
+            deviceid=deviceid_bmp180(),
+            temperature=temperature,
+            humidity=None,
+            pressure=pressure,
+            uptime=mtime))
+
     except ValueError:
         syslog.syslog("Value error reading BMP180")
 
@@ -184,7 +200,10 @@ def create_post_data(measurelist, current_uptime, softwareversion):
         for measurement in measurelist:
             subelement = {}
             subelement['location'] = str(measurement.deviceid)
-            subelement['temperature'] = str(measurement.temperature)
+
+            if measurement.temperature is not None:
+                subelement['temperature'] = str(measurement.temperature)
+
             subelement['uptime'] = str(measurement.uptime)
 
             if measurement.humidity is not None:
