@@ -98,12 +98,12 @@ def read_temperatures_mcp9808_i2c(mylist, mtime, resultlist):
         activate_mcp9808(mcp9808.fd)
         temp = wiringpi2.wiringPiI2CReadReg16(mcp9808.fd, 5)
         #check MCP9808 register defs for the below
-        sign = (temp & 0x0010) >> 5
+        sign = (temp & 0x0010) == 0x0010
         hi8bit = (temp & 0x000F) << 4
         lo8bit = (temp & 0xFF00) >> 8
         temperature = (lo8bit / float(16)) + float(hi8bit)
-        if sign == 1:
-            temperature = 0 - temperature
+        if sign:
+            temperature = 0 - (256 - temperature)
         resultlist.append(Measurement(
             deviceid=deviceid_mcp9808(mcp9808.DeviceID),
             temperature=temperature,
