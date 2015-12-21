@@ -281,10 +281,12 @@ def read_config_params():
     parser.read('/home/geir/weatherconfig.ini')
     username = parser.get('post', 'username', fallback='foo')
     password = parser.get('post', 'password', fallback='bar')
-    time_between_readings = int(parser.get('post', 'timebetweenreadings', fallback=90))
+    time_between_readings = int(parser.get('post', 'time_between_readings', fallback=90))
     readings_between_posts = int(parser.get('post', 'readings_between_posts', fallback=10))
 
     elevation = int(parser.get('location', 'elevation', fallback=0))
+
+    syslog.syslog("Starting with params: {} {} {}".format(time_between_readings, readings_between_posts, elevation))
 
     return (username,
             password,
