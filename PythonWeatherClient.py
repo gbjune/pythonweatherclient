@@ -13,11 +13,9 @@ import sys
 import os
 import gpio
 import syslog
+import configparser
 
 import BMP180 as BMP180
-
-#constants:
-TIME_BETWEEN_READINGS = 90
 
 MCP9808 = collections.namedtuple('MCP9808', 'DeviceID fd')
 Measurement = collections.namedtuple('Measurement',
@@ -113,10 +111,10 @@ def read_temperatures_mcp9808_i2c(mylist, mtime, resultlist):
         deactivate_mcp9808(mcp9808.fd)
 
 
-def read_data_from_bmp180(bmp180, mtime, resultlist):
+def read_data_from_bmp180(bmp180, elevation, mtime, resultlist):
     try:
         temperature=bmp180.read_temperature()
-        pressure = bmp180.read_pressure() / 1000;
+        pressure = bmp180.read_sealevel_pressure(elevation) / 1000;
 
         if (temperature < -40):
             syslog.syslog("BMP180 temperature out of range: {}".format(temperature))
@@ -124,7 +122,7 @@ def read_data_from_bmp180(bmp180, mtime, resultlist):
 
         if (pressure < 80):
             syslog.syslog("BMP180 pressure out of range: {}".format(pressure))
-            pressure = bmp180.read_pressure() / 1000
+            pressure = bmp180.read_sealevel_pressure(elevation) / 1000
 
         if (temperature < -40):
             syslog.syslog("BMP180 temperature still out of range: {}".format(temperature))
@@ -269,8 +267,8 @@ def post_data(data, authenticate):
         return False
 
 
-def wait_until_next_time(startedtime):
-    timetosleep = TIME_BETWEEN_READINGS - (uptime() - startedtime)
+def wait_until_next_time(startedtime, time_between):
+    timetosleep = time_between - (uptime() - startedtime)
     if timetosleep > 0:
         print("Sleeping {} seconds".format(int(timetosleep)))
         time.sleep(timetosleep)
@@ -278,7 +276,29 @@ def wait_until_next_time(startedtime):
         syslog.syslog("Time to wait negative, something is taking a lot of time")
 
 
+def read_config_params():
+    parser = configparser.ConfigParser()
+    parser.read('/home/geir/weatherconfig.ini')
+    username = parser.get('post', 'username', fallback='foo')
+    password = parser.get('post', 'password', fallback='bar')
+    time_between_readings = int(parser.get('post', 'timebetweenreadings', fallback=90))
+    readings_between_posts = int(parser.get('post', 'readings_between_posts', fallback=10))
+
+    elevation = int(parser.get('location', 'elevation', fallback=0))
+
+    return (username,
+            password,
+            time_between_readings,
+            readings_between_posts,
+            elevation)
+
 def main():
+
+    (username,
+     password,
+     time_between_readings,
+     num_readings_between_posts,
+     elevation) = read_config_params()
 
     gpio.initialize()
     
@@ -287,13 +307,6 @@ def main():
     git_rev = get_git_rev()
 
     syslog.syslog("Starting temperature logger {}".format(git_rev))
-
-    if len(sys.argv) > 1:
-        username = sys.argv[1]
-        password = sys.argv[2]
-    else:
-        username = 'foo'
-        password = 'bar'
 
     authenticate = HTTPBasicAuth(username, password)
     requests.packages.urllib3.disable_warnings()
@@ -329,14 +342,14 @@ def main():
                 timebefore = int(uptime())
 
                 if (bmp180.is_present()):
-                    read_data_from_bmp180(bmp180, timebefore, templist)
+                    read_data_from_bmp180(bmp180, elevation, timebefore, templist)
 
                 read_temperatures_mcp9808_i2c(mcp9808list, timebefore, templist)
                 read_temperatures_ds18b20_1wire(ds18b20list, timebefore, templist)
                 read_temperatures_dht11_gpio(timebefore, templist)
 
                 if i < (num_readings_before_posting - 1):
-                    wait_until_next_time(timebefore)
+                    wait_until_next_time(timebefore, time_between_readings)
 
                 i += 1
 
@@ -345,9 +358,9 @@ def main():
             if post_data(data, authenticate):
                 # clear data if post returns success
                 templist = []
-                if num_readings_before_posting < 10:
+                if num_readings_before_posting < num_readings_between_posts:
                     num_readings_before_posting += 1
-            wait_until_next_time(timebefore)
+            wait_until_next_time(timebefore, time_between_readings)
         except Exception:
             syslog_trace(traceback.format_exc())
 

@@ -5,5 +5,4 @@ cd $DIR
 
 . venv/bin/activate
 
-./PythonWeatherClient.py $1 $2
-
+./PythonWeatherClient.py
