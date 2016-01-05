@@ -276,9 +276,9 @@ def wait_until_next_time(startedtime, time_between):
         syslog.syslog("Time to wait negative, something is taking a lot of time")
 
 
-def read_config_params():
+def read_config_params(path):
     parser = configparser.ConfigParser()
-    parser.read('/home/geir/weatherconfig.ini')
+    parser.read(path)
     username = parser.get('post', 'username', fallback='foo')
     password = parser.get('post', 'password', fallback='bar')
     time_between_readings = int(parser.get('post', 'time_between_readings', fallback=90))
@@ -286,25 +286,46 @@ def read_config_params():
 
     elevation = int(parser.get('location', 'elevation', fallback=0))
 
-    syslog.syslog("Starting with params: {} {} {}".format(time_between_readings, readings_between_posts, elevation))
+    usedht11 = 1 == int(parser.get('advanced', 'dht11', fallback=1))
+
+    userain = 1 == int(parser.get('advanced', 'rain', fallback=1))
+
+    syslog.syslog("Starting with params: {} {} {} {} {}".format(time_between_readings, readings_between_posts, elevation, usedht11, userain))
+
 
     return (username,
             password,
             time_between_readings,
             readings_between_posts,
-            elevation)
+            elevation,
+            usedht11,
+            userain)
 
 def main():
+
+    syslog.openlog("Temperature")
+
+    path = "/home/geir/weatherconfig.ini"
+
+    if (len(sys.argv) > 1):
+        path = sys.argv[1]
+
+    syslog.syslog("Config file path {}".format(path))
 
     (username,
      password,
      time_between_readings,
      num_readings_between_posts,
-     elevation) = read_config_params()
+     elevation, usedht11, userain) = read_config_params(path)
 
-    gpio.initialize()
-    
-    syslog.openlog("Temperature")
+    if elevation != 200:
+        exit()
+
+
+    if (userain):
+        gpio.initialize()
+    else:
+        syslog.syslog("Rain not enabled")
 
     git_rev = get_git_rev()
 
@@ -324,8 +345,9 @@ def main():
 
     bmp180 = BMP180.BMP180()
 
-    gpio.setup_rain_sensor()
-    gpio.setup_wind_sensor()
+    if (userain):
+        gpio.setup_rain_sensor()
+        gpio.setup_wind_sensor()
 
     syslog.syslog("Found: {} MCP 9808, {} DS18B20".format(
         len(mcp9808list), len(ds18b20list)))
@@ -348,8 +370,9 @@ def main():
 
                 read_temperatures_mcp9808_i2c(mcp9808list, timebefore, templist)
                 read_temperatures_ds18b20_1wire(ds18b20list, timebefore, templist)
-                read_temperatures_dht11_gpio(timebefore, templist)
-
+                if (usedht11):
+                    read_temperatures_dht11_gpio(timebefore, templist)
+                
                 if i < (num_readings_before_posting - 1):
                     wait_until_next_time(timebefore, time_between_readings)
 
