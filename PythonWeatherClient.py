@@ -318,10 +318,6 @@ def main():
      num_readings_between_posts,
      elevation, usedht11, userain) = read_config_params(path)
 
-    if elevation != 200:
-        exit()
-
-
     if (userain):
         gpio.initialize()
     else:
