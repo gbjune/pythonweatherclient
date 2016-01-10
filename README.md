@@ -2,8 +2,6 @@
 
 Setup:
 
-after cloning
-
 apt-get install python-dev
 
 virtualenv -p /usr/bin/python3.4 venv
