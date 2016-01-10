@@ -25,6 +25,11 @@ Measurement = collections.namedtuple('Measurement',
 
 DHT11_FAILS = 0
 
+def is_git_over_ssh():
+    url = subprocess.check_output(
+        ["git", "config", "--get", "remote.origin.url"]).decode("utf-8")
+    syslog.syslog("repo url: {}".format(url))
+    return url.startswith('git')
 def get_git_rev():
     return subprocess.check_output(
         ["git", "describe", "--dirty", "--always", "--tags"]).decode("utf-8").strip()
@@ -325,6 +330,9 @@ def main():
 
     git_rev = get_git_rev()
 
+    is_ssh = is_git_over_ssh()
+
+    syslog.syslog("Starting temperature logger {} {}".format(git_rev, is_ssh))
     syslog.syslog("Starting temperature logger {}".format(git_rev))
 
     authenticate = HTTPBasicAuth(username, password)
