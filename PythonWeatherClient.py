@@ -27,7 +27,7 @@ DHT11_FAILS = 0
 
 def get_git_rev():
     return subprocess.check_output(
-        ["git", "describe", "--dirty", "--always", "--tags"]).strip()
+        ["git", "describe", "--dirty", "--always", "--tags"]).decode("utf-8").strip()
 
 
 def deactivate_mcp9808(device):
@@ -186,7 +186,7 @@ def read_temperatures_dht11_gpio(mtime, resultlist):
 
 def create_post_data(measurelist, current_uptime, softwareversion):
     data = {}
-    data["version"] = softwareversion.decode(encoding='UTF-8')
+    data["version"] = softwareversion
     data["uptime"] = current_uptime
     data["id"] = get_mac_addr()
 
