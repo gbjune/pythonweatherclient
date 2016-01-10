@@ -12,7 +12,7 @@ pip install requests
 pip install wiringpi2
 pip install uptime
 
-and probably some others, like gitpython...
+and probably some others
 
 python ./setup.py install
 
