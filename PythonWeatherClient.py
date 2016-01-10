@@ -30,6 +30,25 @@ def is_git_over_ssh():
         ["git", "config", "--get", "remote.origin.url"]).decode("utf-8")
     syslog.syslog("repo url: {}".format(url))
     return url.startswith('git')
+
+def run_git_fetch(user):
+    returncode = subprocess.call(['sudo',
+                                  '-u', user,
+                                  'git', 'fetch'],
+                                 timeout=30)
+
+    syslog.syslog("git fetch returned {}".format(returncode))
+    return returncode == 0
+
+def run_git_merge_fast_forward(user):
+    returncode = subprocess.call(['sudo',
+                               '-u', user,
+                               'git', 'merge',
+                               '--ff-only'], timeout=30)
+
+    syslog.syslog("git merge returned {}".format(returncode))
+    return returncode == 0
+
 def get_git_rev():
     return subprocess.check_output(
         ["git", "describe", "--dirty", "--always", "--tags"]).decode("utf-8").strip()
@@ -284,6 +303,7 @@ def wait_until_next_time(startedtime, time_between):
 def read_config_params(path):
     parser = configparser.ConfigParser()
     parser.read(path)
+    localuser = parser.get('local', 'username', fallback='foo')
     username = parser.get('post', 'username', fallback='foo')
     password = parser.get('post', 'password', fallback='bar')
     time_between_readings = int(parser.get('post', 'time_between_readings', fallback=90))
@@ -298,7 +318,8 @@ def read_config_params(path):
     syslog.syslog("Starting with params: {} {} {} {} {}".format(time_between_readings, readings_between_posts, elevation, usedht11, userain))
 
 
-    return (username,
+    return (localuser,
+            username,
             password,
             time_between_readings,
             readings_between_posts,
@@ -317,11 +338,14 @@ def main():
 
     syslog.syslog("Config file path {}".format(path))
 
-    (username,
+    (localuser,
+     username,
      password,
      time_between_readings,
      num_readings_between_posts,
-     elevation, usedht11, userain) = read_config_params(path)
+     elevation,
+     usedht11,
+     userain) = read_config_params(path)
 
     if (userain):
         gpio.initialize()
@@ -333,7 +357,6 @@ def main():
     is_ssh = is_git_over_ssh()
 
     syslog.syslog("Starting temperature logger {} {}".format(git_rev, is_ssh))
-    syslog.syslog("Starting temperature logger {}".format(git_rev))
 
     authenticate = HTTPBasicAuth(username, password)
     requests.packages.urllib3.disable_warnings()
@@ -389,6 +412,15 @@ def main():
                 templist = []
                 if num_readings_before_posting < num_readings_between_posts:
                     num_readings_before_posting += 1
+
+                if (is_git_over_ssh()):
+                    if (run_git_fetch(localuser)):
+                        if (run_git_merge_fast_forward(localuser)):
+                            if (git_rev == get_git_rev()):
+                                syslog.syslog("No update applied")
+                            else:
+                                syslog.syslog("Updated to {}".format(get_git_rev()))
+                                sys.exit(42)
             wait_until_next_time(timebefore, time_between_readings)
         except Exception:
             syslog_trace(traceback.format_exc())
