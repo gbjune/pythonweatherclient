@@ -118,12 +118,12 @@ def read_temperatures_mcp9808_i2c(mylist, mtime, resultlist):
 
 def read_data_from_bmp180(bmp180, elevation, mtime, resultlist):
     try:
-        temperature=bmp180.read_temperature()
-        pressure = bmp180.read_sealevel_pressure(elevation) / 1000;
+        temperature = bmp180.read_temperature()
+        pressure = bmp180.read_sealevel_pressure(elevation) / 1000
 
         if (temperature < -40):
             syslog.syslog("BMP180 temperature out of range: {}".format(temperature))
-            temperature = bmp180.read_temperature();
+            temperature = bmp180.read_temperature()
 
         if (pressure < 80):
             syslog.syslog("BMP180 pressure out of range: {}".format(pressure))
