@@ -85,9 +85,9 @@ def syslog_trace(trace):
 
 
 def get_mac_addr():
-    file = open("/sys/class/net/eth0/address", "r")
-    mac = file.readline().strip()
-    file.close()
+    addrfile = open("/sys/class/net/eth0/address", "r")
+    mac = addrfile.readline().strip()
+    addrfile.close()
     return mac.translate(mac.maketrans("abcdef", "ABCDEF"))
 
 
