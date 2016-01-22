@@ -25,7 +25,16 @@ Measurement = collections.namedtuple('Measurement',
 
 DHT11_FAILS = 0
 
+def is_python3_5():
+    if sys.version_info.major > 2:
+        if sys.version_info.minor > 4:
+            return True
+    return False
+
+
 def is_git_over_ssh():
+    if (not is_python3_5()):
+        return False
     url = subprocess.check_output(
         ["git", "config", "--get", "remote.origin.url"]).decode("utf-8")
     syslog.syslog("repo url: {}".format(url))
