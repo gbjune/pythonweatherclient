@@ -14,6 +14,10 @@ static PyObject *
 dht11_read(PyObject * self, PyObject * args) {
   const int pin;
 
+  if (piBoardRev() == 1) {
+    return Py_BuildValue("{si}", "success", 0);
+  }
+
   if (!PyArg_ParseTuple(args, "i", &pin)) {
     return NULL;
   }
@@ -58,18 +62,26 @@ get_wind_count(PyObject * self, PyObject * args) {
 
 static PyObject *
 setup_rain_sensor(PyObject * self, PyObject * args) {
-  pinMode(28, INPUT);
-  pullUpDnControl(28, PUD_UP);
-  wiringPiISR(28, INT_EDGE_FALLING, rain_interrupt);
-  return Py_BuildValue("{si}", "value", 42);
+  if (piBoardRev() == 2) {
+    pinMode(28, INPUT);
+    pullUpDnControl(28, PUD_UP);
+    wiringPiISR(28, INT_EDGE_FALLING, rain_interrupt);
+    return Py_BuildValue("{si}", "value", 42);
+  } else {
+    return Py_BuildValue("{si}", "value", -1);
+  }
 }
 
 static PyObject *
 setup_wind_sensor(PyObject * self, PyObject * args) {
-  pinMode(29, INPUT);
-  pullUpDnControl(29, PUD_UP);
-  wiringPiISR(29, INT_EDGE_FALLING, wind_interrupt);
-  return Py_BuildValue("{si}", "value", 42);
+  if (piBoardRev() == 2) {
+    pinMode(29, INPUT);
+    pullUpDnControl(29, PUD_UP);
+    wiringPiISR(29, INT_EDGE_FALLING, wind_interrupt);
+    return Py_BuildValue("{si}", "value", 42);
+  } else {
+    return Py_BuildValue("{si}", "value", -1);
+  }
 }
 
 
