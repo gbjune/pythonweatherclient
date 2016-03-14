@@ -250,7 +250,7 @@ def create_post_data(measurelist, current_uptime, softwareversion):
     return data
 
 def post_data_debug(data):
-    baseurl = "http://146.185.128.116/"
+    baseurl = "https://test.geirbjune.com"
     initurl = "/weather/postJson.py"
     headers = {'Content-Type': 'text/plain'}
 
@@ -268,14 +268,14 @@ def post_data_debug(data):
 
 def post_data(data, authenticate):
     try:
-        baseurl = "http://146.185.128.116/"
+        baseurl = "https://test.geirbjune.com"
         initurl = "/weather/postJson.py"
         headers = {'Content-Type': 'text/plain'}
 
         resp = requests.post(baseurl + initurl,
                              headers=headers,
                              auth=authenticate,
-                             verify=False,
+                             verify=True,
                              allow_redirects=False,
                              json=data)
 
@@ -283,7 +283,7 @@ def post_data(data, authenticate):
             resp = requests.post(baseurl + resp.headers['location'],
                                  headers=headers,
                                  auth=authenticate,
-                                 verify=False,
+                                 verify=True,
                                  allow_redirects=False,
                                  json=data)
 
