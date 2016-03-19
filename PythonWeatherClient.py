@@ -13,6 +13,7 @@ import sys
 import os
 import gpio
 import syslog
+import socket
 import configparser
 
 import BMP180 as BMP180
@@ -31,6 +32,11 @@ def is_python3_5():
             return True
     return False
 
+
+def get_my_ip():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("test.geirbjune.com", 443))
+        return s.getsockname()[0]
 
 def is_git_over_ssh():
     if (not is_python3_5()):
@@ -222,6 +228,7 @@ def create_post_data(measurelist, current_uptime, softwareversion):
     data["version"] = softwareversion
     data["uptime"] = current_uptime
     data["id"] = get_mac_addr()
+    data["ip"] = get_my_ip()
 
     syslog.syslog("Posting data at uptime {} elem count: {} \n".format(
         current_uptime, len(measurelist)))
@@ -339,6 +346,8 @@ def read_config_params(path):
 def main():
 
     syslog.openlog("Temperature")
+
+    syslog.syslog("My IP: {}".format(get_my_ip()))
 
     path = "/home/geir/weatherconfig.ini"
 
